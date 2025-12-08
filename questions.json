@@ -12,7 +12,7 @@
     {
         "id": "q3",
         "title": "Parks by State Count (Map) (vw_ParksByStateCount)",
-        "sql": "SELECT\n   state,\n   COUNT(*) as number_of_parks\nFROM park\nGROUP BY state;"
+        "sql": "SELECT\n   state,\n   COUNT(*) as number_of_parks\nFROM park\nWHERE designation <>'Data not available'\nGROUP BY state;"
     },
     {
         "id": "q4",
@@ -27,7 +27,7 @@
     {
         "id": "q6",
         "title": "Rising Stars (vw_RisingStarParks)",
-        "sql": "WITH RecentRise AS (\n   SELECT\n       p.park_code,\n       p.name as park_name,\n       p.state,\n       s.year,\n       s.recreational_visits + s.non_recreational_visits as visits,\n       LAG(s.recreational_visits + s.non_recreational_visits) OVER (PARTITION BY p.park_code ORDER BY YEAR(s.year)) as prev_year\n   FROM park p\n   JOIN stats s ON p.park_code = s.park_code\n   WHERE YEAR(s.year) >= (SELECT MAX(YEAR(year)) - 1 FROM stats)\n)\nSELECT TOP 10\n   park_name,\n   state,\n   year,\n   visits as current_visits,\n   prev_year as previous_visits,\n   visits - prev_year as visit_change,\n   ROUND(((visits - prev_year) * 100.0) / NULLIF(prev_year, 0), 2) as rise_percent\nFROM RecentRise\nWHERE prev_year IS NOT NULL\n   AND visits > prev_year\n   AND YEAR(year) = (SELECT MAX(YEAR(year)) FROM stats)"
+        "sql": "WITH RecentRise AS (\n  SELECT\n      p.park_code,\n      p.name as park_name,\n      p.state,\n      s.year,\n      s.recreational_visits + s.non_recreational_visits as visits,\n      LAG(s.recreational_visits + s.non_recreational_visits) OVER (PARTITION BY p.park_code ORDER BY YEAR(s.year)) as prev_year\n  FROM park p\n  JOIN stats s ON p.park_code = s.park_code\n  WHERE YEAR(s.year) >= (SELECT MAX(YEAR(year)) - 1 FROM stats)\n)\nSELECT TOP 10\n  park_name,\n  state,\n  year,\n  visits as current_visits,\n  prev_year as previous_visits,\n  visits - prev_year as visit_change,\n  ROUND(((visits - prev_year) * 100.0) / NULLIF(prev_year, 0), 2) as rise_percent\nFROM RecentRise\nWHERE prev_year IS NOT NULL\n  AND visits > prev_year\n  AND YEAR(year) = (SELECT MAX(YEAR(year)) FROM stats)\nORDER BY rise_percent DESC"
     },
     {
         "id": "q7",
@@ -37,6 +37,16 @@
     {
         "id": "q8",
         "title": "Falling Stars - Parks Needing Attention (vw_ParksNeedingAttention)",
-        "sql": "WITH RecentDecline AS (\n   SELECT\n       p.park_code,\n       p.name as park_name,\n       p.state,\n       s.year,\n       s.recreational_visits,\n       LAG(s.recreational_visits) OVER (PARTITION BY p.park_code ORDER BY s.year) as prev_year\n   FROM park p\n   JOIN stats s ON p.park_code = s.park_code\n   WHERE YEAR(s.year) >= (SELECT MAX(YEAR(year)) - 1 FROM stats)\n)\nSELECT TOP 10\n   park_name,\n   state,\n   year,\n   recreational_visits as current_visits,\n   prev_year as previous_visits,\n   ABS(recreational_visits - prev_year) as visit_change,\n   ROUND(((recreational_visits - prev_year) * 100.0) / NULLIF(prev_year, 0), 2) as decline_percent\nFROM RecentDecline\nWHERE prev_year IS NOT NULL\n   AND recreational_visits < prev_year\n   AND YEAR(year) = (SELECT MAX(YEAR(year)) FROM stats)"
+        "sql": "WITH RecentDecline AS (\n  SELECT\n      p.park_code,\n      p.name as park_name,\n      p.state,\n      s.year,\n      s.recreational_visits,\n      LAG(s.recreational_visits) OVER (PARTITION BY p.park_code ORDER BY s.year) as prev_year\n  FROM park p\n  JOIN stats s ON p.park_code = s.park_code\n  WHERE YEAR(s.year) >= (SELECT MAX(YEAR(year)) - 1 FROM stats)\n)\nSELECT TOP 10\n  park_name,\n  state,\n  year,\n  recreational_visits as current_visits,\n  prev_year as previous_visits,\n  ABS(recreational_visits - prev_year) as visit_change,\n  ROUND(((recreational_visits - prev_year) * 100.0) / NULLIF(prev_year, 0), 2) as decline_percent\nFROM RecentDecline\nWHERE prev_year IS NOT NULL\n  AND recreational_visits < prev_year\n  AND YEAR(year) = (SELECT MAX(YEAR(year)) FROM stats)\nORDER BY decline_percent ASC"
+    },
+    {
+        "id": "q9",
+        "title": "Recreational visits by state",
+        "sql": "SELECT\n   p.state,\n   SUM(s.recreational_visits) AS recreational_visits,\n   -- Percent of total recreational visits\n   SUM(s.recreational_visits) * 1.0\n       / SUM(SUM(s.recreational_visits)) OVER () AS pct_recreational\nFROM [national-parks].dbo.park p\nJOIN [national-parks].dbo.stats s\n    ON p.park_code = s.park_code\nGROUP BY p.state;"
+    },
+    {
+        "id": "q10",
+        "title": "Non-recreational visits by state",
+        "sql": "SELECT\n    p.state,\n    SUM(s.non_recreational_visits) AS non_recreational_visits,\n    -- Percent of total non-recreational visits\n    SUM(s.non_recreational_visits) * 1.0\n        / SUM(SUM(s.non_recreational_visits)) OVER () AS pct_non_recreational\nFROM [national-parks].dbo.park p\nJOIN [national-parks].dbo.stats s\n    ON p.park_code = s.park_code\nGROUP BY p.state;"
     }
 ]

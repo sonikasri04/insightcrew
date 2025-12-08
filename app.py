@@ -602,6 +602,60 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
             st.vega_lite_chart(sample, spec, use_container_width=True)
             return
 
+        # Q9: Recreational visits by state
+        if qid == "q9" and "state" in df.columns and "recreational_visits" in df.columns:
+            st.subheader("Recreational visits by state")
+            d = df[["state", "recreational_visits", "pct_recreational"]].dropna().copy()
+            if not d.empty:
+                spec = {
+                    "width": "container",
+                    "autosize": {"type": "fit", "contains": "padding"},
+                    "height": 400,
+                    "mark": {"type": "arc", "innerRadius": 0},
+                    "encoding": {
+                        "theta": {"field": "recreational_visits", "type": "quantitative"},
+                        "color": {
+                            "field": "state",
+                            "type": "nominal",
+                            "legend": {"title": "State"},
+                        },
+                        "tooltip": [
+                            {"field": "state", "type": "nominal", "title": "State"},
+                            {"field": "recreational_visits", "type": "quantitative", "title": "Recreational visits", "format": "~s"},
+                            {"field": "pct_recreational", "type": "quantitative", "title": "Percentage", "format": ".1%"},
+                        ],
+                    },
+                }
+                st.vega_lite_chart(d, spec, use_container_width=True)
+            return
+
+        # Q10: Non-recreational visits by state
+        if qid == "q10" and "state" in df.columns and "non_recreational_visits" in df.columns:
+            st.subheader("Non-recreational visits by state")
+            d = df[["state", "non_recreational_visits", "pct_non_recreational"]].dropna().copy()
+            if not d.empty:
+                spec = {
+                    "width": "container",
+                    "autosize": {"type": "fit", "contains": "padding"},
+                    "height": 400,
+                    "mark": {"type": "arc", "innerRadius": 0},
+                    "encoding": {
+                        "theta": {"field": "non_recreational_visits", "type": "quantitative"},
+                        "color": {
+                            "field": "state",
+                            "type": "nominal",
+                            "legend": {"title": "State"},
+                        },
+                        "tooltip": [
+                            {"field": "state", "type": "nominal", "title": "State"},
+                            {"field": "non_recreational_visits", "type": "quantitative", "title": "Non-recreational visits", "format": "~s"},
+                            {"field": "pct_non_recreational", "type": "quantitative", "title": "Percentage", "format": ".1%"},
+                        ],
+                    },
+                }
+                st.vega_lite_chart(d, spec, use_container_width=True)
+            return
+
     except Exception:
         # Keep visualization best-effort — if anything fails, do not break the app
         return
@@ -1172,9 +1226,8 @@ def main():
                                 if df is None or df.empty:
                                     st.info("Query returned no rows.")
                                 else:
-                                    # Single full-width row: executed SQL, table preview, sample visualization at 1:1:4 ratio (viz gets most space)
-                                    row = st.container()
-                                    sql_col, preview_col, viz_col = row.columns([1, 1, 4], gap="small")
+                                    # Row 1: executed SQL and table preview side-by-side
+                                    sql_col, preview_col = st.columns([1, 1], gap="small")
 
                                     with sql_col:
                                         st.caption("Executed SQL")
@@ -1195,12 +1248,12 @@ def main():
                                         else:
                                             st.dataframe(df, use_container_width=True)
 
-                                    with viz_col:
-                                        st.caption("Sample visualization")
-                                        try:
-                                            render_sample_viz(q['id'], df)
-                                        except Exception as viz_e:
-                                            st.write(f"Visualization failed: {viz_e}")
+                                    # Row 2: sample visualization full-width below
+                                    st.caption("Sample visualization")
+                                    try:
+                                        render_sample_viz(q['id'], df)
+                                    except Exception as viz_e:
+                                        st.write(f"Visualization failed: {viz_e}")
                             except Exception as e:
                                 st.error(f"Failed to execute query: {e}")
 
