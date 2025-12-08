@@ -17,6 +17,7 @@ st.set_page_config(page_title="National Parks Intelligence", layout="wide")
 TABLEAU_EMBED_HTML = """
 <div class='tableauPlaceholder' id='viz1764637863337' style='position: relative'><noscript><a href='#'><img alt=' ' src='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;US&#47;USNationalParksDashboard_17642532718610&#47;ExplorerGuide&#47;1_rss.png' style='border: none' /></a></noscript><object class='tableauViz'  style='display:none;'><param name='host_url' value='https%3A%2F%2Fpublic.tableau.com%2F' /> <param name='embed_code_version' value='3' /> <param name='site_root' value='' /><param name='name' value='USNationalParksDashboard_17642532718610&#47;ExplorerGuide' /><param name='tabs' value='yes' /><param name='toolbar' value='yes' /><param name='static_image' value='https:&#47;&#47;public.tableau.com&#47;static&#47;images&#47;US&#47;USNationalParksDashboard_17642532718610&#47;ExplorerGuide&#47;1.png' /> <param name='animate_transition' value='yes' /><param name='display_static_image' value='yes' /><param name='display_spinner' value='yes' /><param name='display_overlay' value='yes' /><param name='display_count' value='yes' /><param name='language' value='en-US' /></object></div>                <script type='text/javascript'>                    var divElement = document.getElementById('viz1764637863337');                    var vizElement = divElement.getElementsByTagName('object')[0];                    if ( divElement.offsetWidth > 800 ) { vizElement.style.width='900px';vizElement.style.height='1250px';} else if ( divElement.offsetWidth > 500 ) { vizElement.style.width='900px';vizElement.style.height='1250px';} else { vizElement.style.width='100%';vizElement.style.height='2450px';}                     var scriptElement = document.createElement('script');                    scriptElement.src = 'https://public.tableau.com/javascripts/api/viz_v1.js';                    vizElement.parentNode.insertBefore(scriptElement, vizElement);                </script>
 """
+#page1
 
 def get_db_config():
     """Resolve DB credentials from environment variables or Streamlit secrets.
@@ -264,7 +265,7 @@ def get_table_row_count(_engine, table_name):
     except Exception:
         return None
 
-
+#page2
 
 def render_tableau_embed(url_or_html: str, height: int = 1400):
     # Render a Tableau embed snippet or a direct Tableau URL.
@@ -298,7 +299,7 @@ def render_tableau_embed(url_or_html: str, height: int = 1400):
     # Otherwise assume it's a direct URL and render as a responsive iframe.
     iframe = f'<div style="width:100%"><iframe src="{url_or_html}" style="width:100%;height:100%;border:0;" loading="lazy"></iframe></div>'
     components.html(iframe, height=height, scrolling=True)
-
+#page3
 def run_sql(engine, sql):
     # Execute a SQL query and return a pandas DataFrame. Exceptions are
     try:
@@ -660,7 +661,7 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
         # Keep visualization best-effort — if anything fails, do not break the app
         return
 
-
+#core framework
 def main():
     assets_dir = Path("assets")
     assets_dir.mkdir(exist_ok=True)
@@ -1003,7 +1004,7 @@ def main():
                                 # Download as CSV for view
                                 v_csv = v_df.to_csv(index=False).encode('utf-8')
                                 st.download_button("Download view preview as CSV", data=v_csv, file_name=f"{selected_view.replace('.','_')}_preview.csv", mime='text/csv')
-
+#page2
     elif page == "Dashboards":
         st.header("Embedded Dashboard")
         st.markdown("This page displays the Tableau dashboard.")
@@ -1049,7 +1050,7 @@ def main():
 
         except Exception as e:
             st.error(f"Failed to render embedded dashboard: {e}")
-
+#page3
     elif page == "Gallery":
         st.header("Gallery — Parks")
         st.markdown("Images with title (full name, state) — sourced from the `park` table.")
@@ -1152,7 +1153,7 @@ def main():
     else:
         st.header("Ask — Analytical Questions")
         st.markdown(
-            "This page lists 8 analytical questions with SQL snippet hints. "
+            "This page lists 10 analytical questions with SQL snippet hints. "
             "Click an item to view the SQL and press `Run SQL` to execute it against the connected database. "
         )
 
