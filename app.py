@@ -362,26 +362,116 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
         if qid == "q1" and "year" in df.columns:
             d = df.copy()
             if "total_visits" in d.columns:
-                d["year"] = pd.to_numeric(d["year"], errors="coerce")
-                d = d.dropna(subset=["year"]).sort_values("year")
+                year_num = pd.to_numeric(d["year"], errors="coerce")
+                if year_num.isna().all():
+                    # Fallback for date-like values such as 2005-01-01
+                    year_num = pd.to_datetime(d["year"], errors="coerce").dt.year
+                d["year_num"] = year_num
+                d = d.dropna(subset=["year_num", "total_visits"]).sort_values("year_num")
+                if "visit_change" not in d.columns:
+                    d["visit_change"] = d["total_visits"].diff().fillna(0)
                 if not d.empty:
-                    st.subheader("Year-over-Year total visits")
-                    st.line_chart(d.set_index("year")["total_visits"], use_container_width=True)
+                    st.subheader("Year Over Year Visits")
+                    spec = {
+                        "width": "container",
+                        "autosize": {"type": "fit", "contains": "padding"},
+                        "height": 340,
+                        "layer": [
+                            {
+                                "mark": {
+                                    "type": "bar",
+                                    "color": "#6ca7a1",
+                                    "cornerRadiusTopLeft": 2,
+                                    "cornerRadiusTopRight": 2,
+                                },
+                                "encoding": {
+                                    "x": {"field": "year_num", "type": "ordinal", "title": "year", "sort": "ascending"},
+                                    "y": {
+                                        "field": "total_visits",
+                                        "type": "quantitative",
+                                        "title": "total_visits",
+                                        "axis": {"format": "~s", "grid": True, "labelColor": "#4a4f55", "titleColor": "#4a4f55"},
+                                    },
+                                    "tooltip": [
+                                        {"field": "year_num", "type": "ordinal", "title": "year"},
+                                        {"field": "total_visits", "type": "quantitative", "title": "Total visits", "format": ","},
+                                        {"field": "visit_change", "type": "quantitative", "title": "Visit change", "format": ","},
+                                    ],
+                                },
+                            },
+                            {
+                                "mark": {"type": "line", "color": "#e07b17", "strokeWidth": 3},
+                                "encoding": {
+                                    "x": {"field": "year_num", "type": "ordinal", "title": "year", "sort": "ascending"},
+                                    "y": {
+                                        "field": "visit_change",
+                                        "type": "quantitative",
+                                        "title": "visit_change",
+                                        "axis": {
+                                            "format": "~s",
+                                            "orient": "right",
+                                            "labelColor": "#e07b17",
+                                            "titleColor": "#e07b17",
+                                        },
+                                    },
+                                    "tooltip": [
+                                        {"field": "year_num", "type": "ordinal", "title": "year"},
+                                        {"field": "total_visits", "type": "quantitative", "title": "Total visits", "format": ","},
+                                        {"field": "visit_change", "type": "quantitative", "title": "Visit change", "format": ","},
+                                    ],
+                                },
+                            },
+                        ],
+                        "resolve": {"scale": {"y": "independent"}},
+                        "config": {
+                            "view": {"strokeWidth": 0},
+                            "axis": {"labelFontSize": 11, "titleFontSize": 12},
+                        },
+                    }
+                    st.vega_lite_chart(d[["year_num", "total_visits", "visit_change"]], spec, use_container_width=True)
                     return
 
         # Q2: Best season — counts per season
         if qid == "q2" and "season" in df.columns:
             st.subheader("Parks by Season (sample)")
-            counts = df["season"].value_counts().rename_axis("season").reset_index(name="count")
-            st.bar_chart(counts.set_index("season")["count"], use_container_width=True)
+            counts = df["season"].dropna().value_counts().rename_axis("season").reset_index(name="count")
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 320,
+                "mark": {"type": "bar", "color": "#4b9bd3", "cornerRadiusTopLeft": 2, "cornerRadiusTopRight": 2},
+                "encoding": {
+                    "x": {"field": "season", "type": "nominal", "title": "Season", "sort": "-y"},
+                    "y": {"field": "count", "type": "quantitative", "title": "Parks", "axis": {"grid": True}},
+                    "tooltip": [
+                        {"field": "season", "type": "nominal"},
+                        {"field": "count", "type": "quantitative", "title": "Count"},
+                    ],
+                },
+            }
+            st.vega_lite_chart(counts, spec, use_container_width=True)
             return
 
         # Q3: Parks by state count
         if qid == "q3" and "state" in df.columns and ("number_of_parks" in df.columns or "count" in df.columns):
             st.subheader("Parks by state (top 20)")
             key = "number_of_parks" if "number_of_parks" in df.columns else "count"
-            top = df[["state", key]].groupby("state").sum().sort_values(key, ascending=False).head(20)
-            st.bar_chart(top[key], use_container_width=True)
+            top = df[["state", key]].dropna().groupby("state").sum().sort_values(key, ascending=False).head(20).reset_index()
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 380,
+                "mark": {"type": "bar", "color": "#4b7a54", "cornerRadiusTopRight": 2, "cornerRadiusBottomRight": 2},
+                "encoding": {
+                    "y": {"field": "state", "type": "ordinal", "title": "State", "sort": "-x"},
+                    "x": {"field": key, "type": "quantitative", "title": "Parks", "axis": {"grid": True}},
+                    "tooltip": [
+                        {"field": "state", "type": "ordinal"},
+                        {"field": key, "type": "quantitative", "title": "Count"},
+                    ],
+                },
+            }
+            st.vega_lite_chart(top, spec, use_container_width=True)
             return
 
         # Q4: Revenue per visitor
@@ -389,19 +479,56 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
             st.subheader("Estimated revenue per visitor (sample)")
             sample = df[["park_name", "estimated_revenue_per_visitor"]].dropna()
             sample = sample.sort_values("estimated_revenue_per_visitor", ascending=False).head(15)
-            st.bar_chart(sample.set_index("park_name")["estimated_revenue_per_visitor"], use_container_width=True)
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 380,
+                "mark": {"type": "bar", "color": "#b75a1e", "cornerRadiusTopLeft": 2, "cornerRadiusTopRight": 2},
+                "encoding": {
+                    "x": {"field": "park_name", "type": "ordinal", "title": "Park", "sort": "-y"},
+                    "y": {
+                        "field": "estimated_revenue_per_visitor",
+                        "type": "quantitative",
+                        "title": "Estimated revenue per visitor",
+                        "axis": {"format": "~s", "grid": True},
+                    },
+                    "tooltip": [
+                        {"field": "park_name", "type": "ordinal", "title": "Park"},
+                        {
+                            "field": "estimated_revenue_per_visitor",
+                            "type": "quantitative",
+                            "title": "Revenue/visitor",
+                            "format": ",.2f",
+                        },
+                    ],
+                },
+            }
+            st.vega_lite_chart(sample, spec, use_container_width=True)
             return
 
         # Q5: Campground cost vs avg camping nights (scatter via Vega-Lite)
         if qid == "q5" and "avg_cost" in df.columns and "avg_camping_nights" in df.columns:
             st.subheader("Campground cost vs avg camping nights")
             spec = {
-                "mark": "point",
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 360,
+                "mark": {"type": "point", "color": "#4b7a54", "filled": True, "opacity": 0.7, "size": 70},
                 "encoding": {
                     "x": {"field": "avg_cost", "type": "quantitative", "title": "Avg Cost"},
                     "y": {"field": "avg_camping_nights", "type": "quantitative", "title": "Avg camping nights"},
-                    "tooltip": [{"field": "park_name", "type": "nominal"}] if "park_name" in df.columns else []
-                }
+                    "tooltip": (
+                        [{"field": "park_name", "type": "nominal"}] if "park_name" in df.columns else []
+                    ) + [
+                        {"field": "avg_cost", "type": "quantitative", "title": "Avg Cost", "format": ",.2f"},
+                        {
+                            "field": "avg_camping_nights",
+                            "type": "quantitative",
+                            "title": "Avg nights",
+                            "format": ",.1f",
+                        },
+                    ],
+                },
             }
             st.vega_lite_chart(df.dropna(subset=["avg_cost", "avg_camping_nights"]).head(500), spec, use_container_width=True)
             return
@@ -410,14 +537,47 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
         if qid == "q6" and "rise_percent" in df.columns:
             st.subheader("Top rising parks")
             sample = df[["park_name", "rise_percent"]].dropna().sort_values("rise_percent", ascending=False).head(15)
-            st.bar_chart(sample.set_index("park_name")["rise_percent"], use_container_width=True)
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 360,
+                "mark": {"type": "bar", "color": "#4b9bd3", "cornerRadiusTopLeft": 2, "cornerRadiusTopRight": 2},
+                "encoding": {
+                    "x": {"field": "park_name", "type": "ordinal", "title": "Park", "sort": "-y"},
+                    "y": {"field": "rise_percent", "type": "quantitative", "title": "Rise %", "axis": {"format": ",.1f"}},
+                    "tooltip": [
+                        {"field": "park_name", "type": "ordinal", "title": "Park"},
+                        {"field": "rise_percent", "type": "quantitative", "title": "Rise %", "format": ",.2f"},
+                    ],
+                },
+            }
+            st.vega_lite_chart(sample, spec, use_container_width=True)
             return
 
         # Q7: State-level stats
         if qid == "q7" and "state" in df.columns and "total_state_visits" in df.columns:
             st.subheader("State total visits (sample)")
-            top = df[["state", "total_state_visits"]].groupby("state").sum().sort_values("total_state_visits", ascending=False).head(20)
-            st.bar_chart(top["total_state_visits"], use_container_width=True) 
+            top = df[["state", "total_state_visits"]].dropna().groupby("state").sum().sort_values("total_state_visits", ascending=False).head(20).reset_index()
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 380,
+                "mark": {"type": "bar", "color": "#4b7a54", "cornerRadiusTopRight": 2, "cornerRadiusBottomRight": 2},
+                "encoding": {
+                    "y": {"field": "state", "type": "ordinal", "title": "State", "sort": "-x"},
+                    "x": {
+                        "field": "total_state_visits",
+                        "type": "quantitative",
+                        "title": "Total visits",
+                        "axis": {"format": "~s", "grid": True},
+                    },
+                    "tooltip": [
+                        {"field": "state", "type": "ordinal", "title": "State"},
+                        {"field": "total_state_visits", "type": "quantitative", "title": "Total visits", "format": "~s"},
+                    ],
+                },
+            }
+            st.vega_lite_chart(top, spec, use_container_width=True)
             return
 
         # Q8: Falling stars
@@ -425,7 +585,21 @@ def render_sample_viz(qid: str, df: pd.DataFrame):
             st.subheader("Parks needing attention")
             key = "decline_percent" if "decline_percent" in df.columns else "visit_change"
             sample = df[["park_name", key]].dropna().sort_values(key).head(15)
-            st.bar_chart(sample.set_index("park_name")[key], use_container_width=True)
+            spec = {
+                "width": "container",
+                "autosize": {"type": "fit", "contains": "padding"},
+                "height": 360,
+                "mark": {"type": "bar", "color": "#b75a1e", "cornerRadiusTopLeft": 2, "cornerRadiusTopRight": 2},
+                "encoding": {
+                    "x": {"field": "park_name", "type": "ordinal", "title": "Park", "sort": "-y"},
+                    "y": {"field": key, "type": "quantitative", "title": key.replace("_", " "), "axis": {"format": "~s"}},
+                    "tooltip": [
+                        {"field": "park_name", "type": "ordinal", "title": "Park"},
+                        {"field": key, "type": "quantitative", "title": key.replace("_", " "), "format": "~s"},
+                    ],
+                },
+            }
+            st.vega_lite_chart(sample, spec, use_container_width=True)
             return
 
     except Exception:
@@ -569,6 +743,9 @@ def main():
     .stAppViewContainer .stDataFrame, .stAppViewContainer .stTable, .stAppViewContainer .element-container {
         padding: 12px !important;
     }
+
+    /* Make SQL text areas span the full available width */
+    .stTextArea textarea { width: 100% !important; min-width: 100% !important; }
 
     /* Make the preview labels slightly darker for readability */
     .stMarkdown b, .stMarkdown strong { color: #143723 !important; }
@@ -970,9 +1147,8 @@ def main():
                 sql_text = st.text_area("SQL (editable)", value=initial_sql, key=sql_key, height=220)
 
                 # Offer a small reset button to restore the original snippet
-                reset_col, run_col = st.columns([1, 1])
-                with reset_col:
-                    st.button("Reset to snippet", key=f"reset_{q['id']}", on_click=_reset_sql_in_session, args=(sql_key, q["sql"]))
+                # Place Run on the left, Reset on the right
+                run_col, reset_col = st.columns([1, 1])
                 with run_col:
                     if st.button("Run SQL", key=f"run_{q['id']}"):
                         if engine is None:
@@ -996,13 +1172,22 @@ def main():
                                 if df is None or df.empty:
                                     st.info("Query returned no rows.")
                                 else:
-                                    left_col, mid_col, right_col = st.columns([1, 1, 1])
-                                    with left_col:
-                                        st.caption("Executed SQL")
-                                        # show the actual SQL executed (may differ from editable text if sanitized)
-                                        st.code(safe_sql, language="sql")
+                                    # Single full-width row: executed SQL, table preview, sample visualization at 1:1:4 ratio (viz gets most space)
+                                    row = st.container()
+                                    sql_col, preview_col, viz_col = row.columns([1, 1, 4], gap="small")
 
-                                    with mid_col:
+                                    with sql_col:
+                                        st.caption("Executed SQL")
+                                        st.text_area(
+                                            label="executed_sql_display",
+                                            value=safe_sql,
+                                            height=200,
+                                            key=f"executed_sql_display_{q['id']}_{i}",
+                                            label_visibility="collapsed",
+                                            disabled=True,
+                                        )
+
+                                    with preview_col:
                                         st.caption("Table preview")
                                         if df.shape[0] > int(max_rows):
                                             st.warning(f"Query returned {df.shape[0]} rows; showing first {max_rows}.")
@@ -1010,7 +1195,7 @@ def main():
                                         else:
                                             st.dataframe(df, use_container_width=True)
 
-                                    with right_col:
+                                    with viz_col:
                                         st.caption("Sample visualization")
                                         try:
                                             render_sample_viz(q['id'], df)
@@ -1020,6 +1205,9 @@ def main():
                                 st.error(f"Failed to execute query: {e}")
 
                 st.write("Use the SQL snippet above as a hint. Edit the SQL as needed before running on your database.")
+
+                with reset_col:
+                    st.button("Reset to snippet", key=f"reset_{q['id']}", on_click=_reset_sql_in_session, args=(sql_key, q["sql"]))
 
         # Index hint display removed.
 
