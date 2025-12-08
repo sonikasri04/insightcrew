@@ -11,19 +11,21 @@ from pyspark.sql.types import (
     ArrayType
 )
 from pyspark.sql.functions import col
+from dotenv import load_dotenv
+import os
 
 %pip install openpyxl
 import pandas as pd
 from pyspark.sql import SparkSession
 
+# Load environment variables from .env
+load_dotenv()
 
 # COMMAND ----------
 
 base_url = "https://developer.nps.gov/api/v1"
 
-headers = {
-  'X-Api-Key': 'dfJLR53skbgCJXZGI3cs33TGmai836DAOmsvhenD'
-}
+headers = {"X-Api-Key": os.getenv("NPS_API_KEY")}
 
 
 # COMMAND ----------

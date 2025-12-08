@@ -10,11 +10,16 @@ from pyspark.sql.types import (
     FloatType
 )
 from pyspark.sql.functions import explode, col, md5, concat, when, lit, to_date, round
+from dotenv import load_dotenv
+import os
+
+# Load environment variables from .env
+load_dotenv()
 
 # COMMAND ----------
 
 base_url = "https://developer.nps.gov/api/v1"
-headers = {"X-Api-Key": "dfJLR53skbgCJXZGI3cs33TGmai836DAOmsvhenD"}
+headers = {"X-Api-Key": os.getenv("NPS_API_KEY")}
 
 # COMMAND ----------
 
